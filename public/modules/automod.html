@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Comorade - AutoMod</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+      body {
+          font-family: 'Inter', sans-serif;
+          background-color: #0a0a0a;
+          color: #d0d0d0;
+          margin: 0;
+          padding: 2rem;
+      }
+
+      h1, p {
+          text-align: center;
+          color: #2196f3;
+      }
+
+      #user-info {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          font-weight: 600;
+          color: #d0d0d0;
+      }
+      #user-info img {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+      }
+
+      #rules-list {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 1.5rem;
+          margin-top: 2rem;
+      }
+
+      .rule-card {
+          background-color: #111;
+          border: 1px solid #1a1a1a;
+          border-radius: 10px;
+          padding: 1rem;
+          color: #d0d0d0;
+          font-size: 1rem;
+          text-align: left;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+      }
+
+      .add-rule-btn {
+          display: block;
+          margin: 2rem auto;
+          background-color: #2196f3;
+          color: #fff;
+          border: none;
+          border-radius: 6px;
+          padding: 0.75rem 1.5rem;
+          cursor: pointer;
+          font-size: 1rem;
+          font-weight: 600;
+          transition: background-color 0.3s ease;
+      }
+      .add-rule-btn:hover { background-color: #1976d2; }
+
+      /* Modal styles */
+      .modal {
+          display: none;
+          position: fixed;
+          top: 0; left: 0;
+          width: 100%; height: 100%;
+          background: rgba(0,0,0,0.6);
+          justify-content: center;
+          align-items: center;
+      }
+      .modal-content {
+          background: #111;
+          padding: 2rem;
+          border-radius: 10px;
+          width: 400px;
+          text-align: left;
+      }
+      .modal-content h2 { color: #2196f3; margin-bottom: 1rem; }
+      .modal-content label { display:block; margin-top:0.5rem; }
+      .modal-content input {
+          width: 100%;
+          padding: 0.4rem;
+          margin-top: 0.2rem;
+          border-radius: 6px;
+          border: 1px solid #333;
+          background:#0a0a0a;
+          color:#d0d0d0;
+      }
+      .modal-content select {
+          width: 100%;
+          padding: 0.5rem;
+          border-radius: 6px;
+          border: 1px solid #333;
+          margin-top: 0.5rem;
+      }
+      .modal-content button {
+          margin-top: 1rem;
+          background: #2196f3;
+          color: #fff;
+          border: none;
+          border-radius: 6px;
+          padding: 0.5rem 1rem;
+          cursor: pointer;
+          font-weight: 600;
+      }
+      .modal-content button:hover { background: #1976d2; }
+
+      /* Warn points slider */
+      #actionFields {
+          margin-top: 0.75rem;
+      }
+      .points-row {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 0.75rem;
+          align-items: center;
+      }
+      .points-row input[type="range"] {
+          width: 100%;
+      }
+      .points-value {
+          min-width: 2ch;
+          text-align: right;
+          font-weight: 600;
+          color: #d0d0d0;
+      }
+  </style>
+</head>
+<body>
+<div id="user-info">
+  <span id="username">Username</span>
+  <img id="avatar" src="/images/default-avatar.png" alt="Profile Picture" />
+</div>
+
+<div class="container">
+  <h1>AutoMod</h1>
+  <p>Manage automatic moderation rules for your server.</p>
+
+  <button class="add-rule-btn" id="addRuleBtn">+ Add Rule</button>
+
+  <div id="rules-list">
+    <p>No rules yet. Add one to get started.</p>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="ruleModal">
+  <div class="modal-content">
+    <h2>Add Rule</h2>
+    <label for="ruleType">Rule type:</label>
+    <select id="ruleType">
+      <option>All caps</option>
+      <option>Bad words</option>
+      <option>Spam</option>
+      <option>File spam</option>
+      <option>Emoji spam</option>
+      <option>Spoilers spam</option>
+      <option>Mass mention</option>
+      <option>Duplicate text</option>
+      <option>Links</option>
+    </select>
+
+    <div id="ruleFields"></div>
+
+    <label for="action">Action:</label>
+    <select id="action">
+      <option>Warn</option>
+      <option>Mute</option>
+      <option>Kick</option>
+      <option>Ban</option>
+    </select>
+
+    <!-- Action-specific fields -->
+    <div id="actionFields"></div>
+
+    <button id="saveRuleBtn">Save Rule</button>
+  </div>
+</div>
+
+<script type="module">
+  const addRuleBtn = document.getElementById("addRuleBtn");
+  const ruleModal = document.getElementById("ruleModal");
+  const saveRuleBtn = document.getElementById("saveRuleBtn");
+  const ruleTypeSelect = document.getElementById("ruleType");
+  const ruleFields = document.getElementById("ruleFields");
+  const actionSelect = document.getElementById("action");
+  const actionFields = document.getElementById("actionFields");
+
+  addRuleBtn.onclick = () => {
+    ruleModal.style.display = "flex";
+    updateFields();
+    updateActionFields();
+  };
+
+  ruleTypeSelect.onchange = updateFields;
+  actionSelect.onchange = updateActionFields;
+
+  function updateFields() {
+    const type = ruleTypeSelect.value;
+    let html = "";
+    switch(type) {
+      case "All caps":
+        html = `Punish after <input type="number" placeholder="% caps" min="1" max="100"> % caps`;
+        break;
+      case "Bad words":
+        html = `Banned words: <input type="text" placeholder="word1, word2">`;
+        break;
+      case "Spam":
+        html = `Punish after <input type="number" placeholder="messages" min="1"> messages in <input type="number" placeholder="secs" min="1"> secs`;
+        break;
+      case "File spam":
+        html = `Punish after <input type="number" placeholder="files" min="1"> files in <input type="number" placeholder="secs" min="1"> secs`;
+        break;
+      case "Emoji spam":
+        html = `Punish after <input type="number" placeholder="emojis" min="1"> emojis`;
+        break;
+      case "Spoilers spam":
+        html = `Punish after <input type="number" placeholder="spoilers" min="1"> spoilers in <input type="number" placeholder="secs" min="1"> secs/messages`;
+        break;
+      case "Mass mention":
+        html = `Punish after <input type="number" placeholder="mentions" min="1"> mentions in <input type="number" placeholder="secs" min="1"> secs`;
+        break;
+      case "Duplicate text":
+        html = `(Select one or more): Punish after <input type="number" placeholder="duplicates" min="1"> duplicated messages/phrases/characters in <input type="number" placeholder="secs" min="1"> secs without separation`;
+        break;
+      case "Links":
+        html = `Whitelisted links: <input type="text" placeholder="example.com, another.com">`;
+        break;
+    }
+    ruleFields.innerHTML = html;
+  }
+
+  function updateActionFields() {
+    const action = actionSelect.value;
+    if (action === "Warn") {
+      actionFields.innerHTML = `
+        <div class="points-row">
+          <label for="warnPoints">Warn points:</label>
+          <span class="points-value" id="warnPointsValue">1</span>
+        </div>
+        <input id="warnPoints" type="range" min="1" max="10" step="1" value="1" />
+      `;}}
+<script></script>
+</body>
+</html>
